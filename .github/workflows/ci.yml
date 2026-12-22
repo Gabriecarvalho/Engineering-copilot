@@ -37,6 +37,9 @@ jobs:
       - name: Validate Docker Compose
         run: docker compose config --quiet
 
+      - name: Build backend container
+        run: docker compose build backend
+
       - name: Validate Alembic migrations
         working-directory: backend
         run: python -m alembic upgrade head --sql
