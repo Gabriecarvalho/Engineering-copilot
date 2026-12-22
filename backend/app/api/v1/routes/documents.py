@@ -14,15 +14,18 @@ from fastapi import (
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.ai.embeddings.service import EmbeddingService
 from app.api.v1.dependencies import (
     get_document_service,
+    get_embedding_service,
     get_storage_service,
 )
+from app.core.config import Settings, get_settings
 from app.db.session import get_db, get_session_factory
 from app.schemas.documents import DocumentPageListRead, DocumentRead, DocumentRevisionRead
 from app.services.documents import DocumentService
 from app.services.storage import DocumentStorage
-from app.workers.document_processing import process_document_revision
+from app.workers.document_processing import index_document_revision, process_document_revision
 
 router = APIRouter(prefix="/api/v1", tags=["documents"])
 
@@ -50,6 +53,8 @@ def upload_document(
     service: Annotated[DocumentService, Depends(get_document_service)],
     session_factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     storage: Annotated[DocumentStorage, Depends(get_storage_service)],
+    embeddings: Annotated[EmbeddingService, Depends(get_embedding_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
     file: Annotated[UploadFile, File()],
     name: Annotated[str | None, Form(max_length=255)] = None,
     description: Annotated[str | None, Form(max_length=4000)] = None,
@@ -66,7 +71,15 @@ def upload_document(
         document_type=document_type,
         revision_number=revision_number,
     )
-    background_tasks.add_task(process_document_revision, revision.id, session_factory, storage)
+    background_tasks.add_task(
+        process_document_revision,
+        revision.id,
+        session_factory,
+        storage,
+        embeddings,
+        settings.chunk_size_chars,
+        settings.chunk_overlap_chars,
+    )
     return document
 
 
@@ -91,6 +104,8 @@ def upload_revision(
     service: Annotated[DocumentService, Depends(get_document_service)],
     session_factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     storage: Annotated[DocumentStorage, Depends(get_storage_service)],
+    embeddings: Annotated[EmbeddingService, Depends(get_embedding_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
     file: Annotated[UploadFile, File()],
     revision_number: Annotated[str, Form(min_length=1, max_length=50)],
 ) -> DocumentRead:
@@ -101,7 +116,15 @@ def upload_revision(
         filename=file.filename,
         revision_number=revision_number,
     )
-    background_tasks.add_task(process_document_revision, revision.id, session_factory, storage)
+    background_tasks.add_task(
+        process_document_revision,
+        revision.id,
+        session_factory,
+        storage,
+        embeddings,
+        settings.chunk_size_chars,
+        settings.chunk_overlap_chars,
+    )
     return document
 
 
@@ -136,6 +159,33 @@ def get_revision_pages(
         processing_status=revision.processing_status,
         pages=pages,
     )
+
+
+@router.post(
+    "/documents/{document_id}/revisions/{revision_id}/index",
+    response_model=DocumentRevisionRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def retry_revision_indexing(
+    document_id: UUID,
+    revision_id: UUID,
+    background_tasks: BackgroundTasks,
+    session: Annotated[Session, Depends(get_db)],
+    service: Annotated[DocumentService, Depends(get_document_service)],
+    session_factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+    embeddings: Annotated[EmbeddingService, Depends(get_embedding_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> DocumentRevisionRead:
+    revision = service.queue_indexing(session, document_id, revision_id)
+    background_tasks.add_task(
+        index_document_revision,
+        revision.id,
+        session_factory,
+        embeddings,
+        settings.chunk_size_chars,
+        settings.chunk_overlap_chars,
+    )
+    return revision
 
 
 @router.get("/documents/{document_id}/revisions/{revision_id}/download")

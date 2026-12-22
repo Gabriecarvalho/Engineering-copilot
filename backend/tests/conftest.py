@@ -7,13 +7,25 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.v1.dependencies import get_storage_service
+from app.api.v1.dependencies import get_embedding_service, get_storage_service
 from app.core.config import Settings, get_settings
 from app.db.base import Base
 from app.db.session import get_db, get_session_factory
 from app.main import app
 from app.models import Document, DocumentPage, DocumentRevision, Project
 from app.services.storage import DocumentStorage
+
+
+class DeterministicEmbeddingService:
+    def embed_passages(self, texts: list[str]) -> list[list[float]]:
+        return [self._vector() for _ in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._vector()
+
+    @staticmethod
+    def _vector() -> list[float]:
+        return [1.0] + [0.0] * 383
 
 
 @pytest.fixture
@@ -34,9 +46,11 @@ def api_client(tmp_path: Path) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_session_factory] = lambda: test_session_factory
     app.dependency_overrides[get_storage_service] = lambda: DocumentStorage(storage_path)
+    app.dependency_overrides[get_embedding_service] = lambda: DeterministicEmbeddingService()
     app.dependency_overrides[get_settings] = lambda: Settings(
         storage_path=storage_path,
         max_upload_size_mb=1,
+        embedding_model_path=tmp_path / "missing-model",
     )
 
     try:

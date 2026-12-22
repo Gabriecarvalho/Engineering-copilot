@@ -5,7 +5,13 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.models.document import Document, DocumentPage, DocumentRevision, ProcessingStatus
+from app.models.document import (
+    Document,
+    DocumentPage,
+    DocumentRevision,
+    IndexingStatus,
+    ProcessingStatus,
+)
 from app.repositories.documents import DocumentRepository
 from app.repositories.projects import ProjectRepository
 from app.services.errors import (
@@ -101,6 +107,19 @@ class DocumentService:
         if revision.processing_status != ProcessingStatus.COMPLETED:
             raise ResourceConflictError("document_revision_not_processed")
         return self.documents.list_pages(session, revision.id)
+
+    def queue_indexing(
+        self, session: Session, document_id: UUID, revision_id: UUID
+    ) -> DocumentRevision:
+        revision = self.get_revision(session, document_id, revision_id)
+        if revision.processing_status != ProcessingStatus.COMPLETED:
+            raise ResourceConflictError("document_revision_not_processed")
+        if revision.indexing_status in {IndexingStatus.PENDING, IndexingStatus.PROCESSING}:
+            raise ResourceConflictError("document_revision_indexing_in_progress")
+        revision.indexing_status = IndexingStatus.PENDING
+        revision.indexing_error = None
+        session.commit()
+        return revision
 
     def archive(self, session: Session, document_id: UUID) -> None:
         document = self.get(session, document_id)
