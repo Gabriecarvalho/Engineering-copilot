@@ -2,16 +2,16 @@
 
 Plataforma local de inteligência documental para engenharia. O objetivo é ajudar equipes a localizar informações em documentos técnicos, responder perguntas com referências às fontes e comparar revisões sem depender de serviços pagos de IA.
 
-> **Estado do projeto:** Fase 1 — fundação e infraestrutura. A API de saúde e o PostgreSQL com pgvector estão preparados. O processamento de documentos, busca semântica, chat, comparação e interface serão implementados incrementalmente conforme o roadmap.
+> **Estado do projeto:** Fase 2 — gerenciamento de projetos e documentos, upload/versionamento de PDFs e extração de texto por página. Busca semântica, chat, comparação e interface serão implementados nas próximas fases.
 
 ## O problema
 
 Projetos de engenharia acumulam especificações, memoriais, relatórios e revisões. Encontrar evidências confiáveis nesses arquivos e entender o que mudou entre versões consome tempo e aumenta o risco de decisões baseadas em informações desatualizadas.
 
-## Funcionalidades planejadas
+## Funcionalidades
 
-- Organizar projetos, documentos e revisões.
-- Processar PDFs e DOCX localmente.
+- Gerenciar projetos, documentos e revisões.
+- Enviar PDFs, manter os arquivos originais e extrair texto por página localmente.
 - Buscar trechos relevantes usando embeddings e PostgreSQL/pgvector.
 - Responder perguntas com citações de documento, revisão e página.
 - Comparar revisões preservando as diferenças textuais originais.
@@ -30,7 +30,7 @@ FastAPI (backend) ---- PostgreSQL 16 + pgvector
     +---- Ollama (perfil opcional; etapas futuras)
 ```
 
-O backend usa FastAPI, SQLAlchemy e Alembic. A configuração para embeddings e inferência local será integrada nas próximas fases; a API ainda não processa documentos nem responde perguntas.
+O backend usa FastAPI, SQLAlchemy, Alembic e PyMuPDF. O processamento é agendado por `BackgroundTasks` no processo da API; o estado e erros ficam consultáveis por revisão. Embeddings e inferência local serão integrados nas próximas fases.
 
 ## Pré-requisitos
 
@@ -83,13 +83,13 @@ python -m pip install -r backend/requirements-dev.txt
 python -m pytest backend/tests
 ```
 
-Os testes da Fase 1 não precisam de um banco de dados em execução.
+Os testes usam um banco SQLite temporário e PDFs gerados durante a execução; não precisam de Docker ou de um banco PostgreSQL ativo.
 
 ## Modelos locais
 
 O modelo de embeddings planejado é `intfloat/multilingual-e5-small` (384 dimensões). Os modelos devem ser preparados explicitamente e armazenados localmente; nenhum download de modelo ocorre ao subir os containers. Consulte [models/README.md](models/README.md) para os requisitos de execução offline.
 
-Ollama está disponível como serviço opcional, mas não é necessário para a Fase 1:
+Ollama está disponível como serviço opcional, mas ainda não é necessário para a Fase 2:
 
 ```bash
 docker compose --profile ai up --build
@@ -127,7 +127,7 @@ Restaurar em um banco iniciado e vazio:
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backup.sql
 ```
 
-Arquivos enviados terão volume persistente próprio quando a funcionalidade de upload for implementada. Para preservar todos os dados da aplicação, faça backup também dos volumes de arquivos e modelos.
+Arquivos enviados são mantidos no volume `document_storage`. Para preservar todos os dados da aplicação, faça backup também dos volumes de arquivos e modelos.
 
 ## Endpoints disponíveis
 
@@ -135,6 +135,18 @@ Arquivos enviados terão volume persistente próprio quando a funcionalidade de 
 |---|---|---|
 | `GET` | `/health/live` | Confirma que o processo da API está ativo. |
 | `GET` | `/health/ready` | Confirma que a API consegue consultar o PostgreSQL. Retorna `503` se o banco estiver indisponível. |
+| `POST` | `/api/v1/projects` | Cria um projeto. |
+| `GET` | `/api/v1/projects` | Lista projetos. |
+| `GET`, `PATCH` | `/api/v1/projects/{project_id}` | Consulta ou atualiza um projeto. |
+| `POST` | `/api/v1/projects/{project_id}/documents` | Envia um PDF e cria o documento com a primeira revisão. |
+| `GET` | `/api/v1/projects/{project_id}/documents` | Lista documentos não arquivados do projeto. |
+| `GET`, `DELETE` | `/api/v1/documents/{document_id}` | Consulta ou arquiva logicamente um documento. |
+| `POST` | `/api/v1/documents/{document_id}/revisions` | Envia uma nova revisão do documento. |
+| `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}` | Consulta status de processamento da revisão. |
+| `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}/pages` | Consulta texto extraído, por página. |
+| `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}/download` | Baixa o PDF original. |
+
+O limite de upload padrão é 50 MiB, configurável com `MAX_UPLOAD_SIZE_MB`. Somente PDFs com assinatura válida são aceitos. PDFs protegidos por senha ou sem texto extraível (por exemplo, digitalizações sem camada OCR) ficam com status `FAILED`.
 
 ## Estrutura do projeto
 
@@ -144,6 +156,11 @@ backend/
     api/v1/routes/       # Endpoints HTTP
     core/                # Configuração
     db/                  # Engine e base SQLAlchemy
+    models/              # Projetos, documentos e revisões
+    repositories/        # Acesso aos dados
+    services/            # Regras de negócio e armazenamento
+    document_processing/ # Extração por página de PDF
+    workers/             # Processamento em background
   migrations/            # Migrações Alembic
   tests/                 # Testes automatizados
   requirements.txt
@@ -159,7 +176,7 @@ docker-compose.yml
 ## Roadmap
 
 1. **Fundação:** API, PostgreSQL/pgvector, migrações, Docker Compose e CI básico.
-2. **Documentos:** projetos, upload, versões e extração de PDF.
+2. **Documentos:** projetos, upload, versões e extração de PDF. (Em implementação no PR da Fase 2.)
 3. **Busca:** chunking, multilingual-e5-small e busca vetorial.
 4. **Assistente:** RAG local, referências e histórico.
 5. **Comparação:** diferenças textuais e análise de alterações.
@@ -172,7 +189,7 @@ Use Issues para acompanhar tarefas, branches `feature/*`, `fix/*`, `refactor/*` 
 
 ## Segurança e limitações
 
-Esta versão é uma base de desenvolvimento local, não uma implantação de produção. Ainda não há autenticação, autorização por projeto, processamento de uploads ou proteção completa para acesso multiusuário. Não exponha os serviços publicamente nem use documentos confidenciais até que os controles de segurança previstos estejam implementados.
+Esta versão é uma base de desenvolvimento local, não uma implantação de produção. Ainda não há autenticação ou autorização por projeto. O processamento em background usa tarefas em memória do processo da API, então uma reinicialização pode interromper tarefas em andamento. Não exponha os serviços publicamente nem use documentos confidenciais até que os controles de segurança previstos estejam implementados.
 
 ## Licença
 

@@ -1,35 +1,69 @@
 # API
 
-## Base URL
+## Endereço base
 
 `http://localhost:8000`
 
-## Health
+A documentação interativa do OpenAPI fica disponível em `/docs`.
 
-### `GET /health/live`
+## Saúde
 
-Liveness probe; confirms that the FastAPI process is responding. It does not depend on PostgreSQL.
+| Método | Caminho | Descrição |
+|---|---|---|
+| `GET` | `/health/live` | Confirma que o processo da API está respondendo. |
+| `GET` | `/health/ready` | Verifica a conexão com PostgreSQL; retorna `503` se estiver indisponível. |
 
-Successful response (`200`):
+## Projetos
 
-```json
-{"status": "ok"}
-```
+| Método | Caminho | Descrição |
+|---|---|---|
+| `POST` | `/api/v1/projects` | Cria um projeto. |
+| `GET` | `/api/v1/projects?offset=0&limit=50` | Lista projetos. `limit` deve estar entre 1 e 100. |
+| `GET` | `/api/v1/projects/{project_id}` | Consulta os dados de um projeto. |
+| `PATCH` | `/api/v1/projects/{project_id}` | Atualiza nome, descrição ou área do projeto. |
 
-### `GET /health/ready`
-
-Readiness probe; executes `SELECT 1` against PostgreSQL.
-
-Successful response (`200`):
-
-```json
-{"status": "ok", "database": "ok"}
-```
-
-Unavailable database response (`503`):
+Exemplo de criação:
 
 ```json
-{"detail": "database_unavailable"}
+{
+  "name": "Projeto Piloto",
+  "code": "NR-PILOTO",
+  "description": "Projeto de demonstração",
+  "area": "Energia"
+}
 ```
 
-Project, document, chat, and comparison endpoints will be added in later roadmap phases.
+O código do projeto é removido de espaços nas extremidades e normalizado para maiúsculas.
+
+## Documentos e revisões
+
+| Método | Caminho | Descrição |
+|---|---|---|
+| `POST` | `/api/v1/projects/{project_id}/documents` | Envia um PDF e cria o documento com a primeira revisão. |
+| `GET` | `/api/v1/projects/{project_id}/documents?offset=0&limit=50` | Lista documentos ativos do projeto. |
+| `GET` | `/api/v1/documents/{document_id}` | Consulta metadados e status das revisões. |
+| `DELETE` | `/api/v1/documents/{document_id}` | Arquiva o documento; histórico e arquivos são mantidos. |
+| `POST` | `/api/v1/documents/{document_id}/revisions` | Envia outra revisão do documento. |
+| `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}` | Consulta os dados e o status de processamento da revisão. |
+| `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}/pages` | Consulta o texto extraído por página após o processamento. |
+| `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}/download` | Baixa o PDF original. |
+
+O envio utiliza `multipart/form-data`. O primeiro envio aceita:
+
+- `file` (PDF obrigatório).
+- `revision_number` (padrão: `1`).
+- `name` (opcional; padrão: nome do arquivo sem extensão).
+- `description` (opcional).
+- `document_type` (padrão: `technical`).
+
+O envio de revisões seguintes aceita `file` e `revision_number`, que deve ser único dentro do documento. Os endpoints de upload retornam `202 Accepted` com o documento e a revisão. Consulte o endpoint da revisão até o status ser `COMPLETED` ou `FAILED`.
+
+Os status de processamento são `PENDING`, `PROCESSING`, `COMPLETED` e `FAILED`. Revisões com falha incluem um código estável em `processing_error`. O texto por página só fica disponível após uma extração concluída.
+
+São aceitos apenas arquivos com extensão `.pdf` e assinatura de PDF válida. `MAX_UPLOAD_SIZE_MB` tem padrão de 50 MiB. PDFs protegidos por senha ou sem texto extraível (por exemplo, digitalizações sem OCR) ficam com status `FAILED`; OCR não está implementado.
+
+Erros esperados incluem `404` para recursos inexistentes, `409` para número de revisão duplicado ou páginas solicitadas antes do processamento, `413` para arquivos acima do limite e `415` para arquivo inválido ou tipo não suportado.
+
+## Limitações atuais
+
+Autenticação e autorização por projeto ainda não estão implementadas. Mantenha esta API local e não a exponha a redes não confiáveis.

@@ -1,24 +1,29 @@
 # Arquitetura
 
-## Fase atual
+## Fase 2
 
 ```text
-HTTP client -> FastAPI routes -> SQLAlchemy engine -> PostgreSQL 16 + pgvector
+HTTP client -> FastAPI routes -> services -> repositories -> PostgreSQL
+                                   |                 |
+                                   |                 +-> metadados e texto por página
+                                   +-> armazenamento PDF persistente
+                                   +-> BackgroundTasks -> extração PyMuPDF
 ```
 
-- **API:** FastAPI recebe requisições e expõe probes de saúde.
-- **Configuração:** Pydantic Settings lê variáveis de ambiente.
-- **Banco:** SQLAlchemy 2 conecta ao PostgreSQL usando Psycopg 3.
-- **Migrações:** Alembic habilita a extensão pgvector; tabelas de domínio serão introduzidas com suas funcionalidades.
-- **Infraestrutura:** Docker Compose mantém banco, API e volumes persistentes. Ollama é opcional pelo perfil `ai`.
-
-## Próximos componentes
-
-O roadmap adicionará camadas de serviços e repositórios, processamento documental, embeddings, busca vetorial, RAG, análise de revisões e interface. A inferência e os embeddings serão executados localmente, atrás de abstrações para manter provedores substituíveis.
+- **API:** FastAPI fornece endpoints de projetos, documentos e revisões.
+- **Serviços:** aplicam validação, versionamento, arquivamento e fluxo de processamento.
+- **Repositórios:** isolam as consultas SQLAlchemy.
+- **Armazenamento:** PDFs recebem nomes internos UUID e são persistidos fora do banco.
+- **Processamento:** FastAPI `BackgroundTasks` extrai o texto de cada página com PyMuPDF e atualiza o status da revisão.
+- **Banco:** PostgreSQL mantém projetos, documentos, revisões e páginas extraídas; Alembic controla o schema.
 
 ## Decisões e limites
 
-- Não há downloads de modelos durante a inicialização.
-- O serviço Ollama não é iniciado por padrão.
-- A aplicação está preparada para dados vetoriais via pgvector, mas ainda não armazena documentos ou embeddings.
-- A versão atual é destinada a desenvolvimento local e ainda não possui autenticação/autorização.
+- O upload valida a extensão, a assinatura PDF e o tamanho durante a gravação em streaming.
+- O caminho físico do arquivo não deriva do nome fornecido pelo cliente.
+- Revisões são imutáveis e identificadas por documento e número de revisão.
+- Exclusão de documento é lógica; arquivos e histórico permanecem disponíveis para recuperação administrativa futura.
+- A tarefa de processamento roda no processo da API e não tem fila durável; se a API reiniciar, pode ser necessário reprocessar revisões que ficaram em `PENDING` ou `PROCESSING`. Um worker e uma fila persistente podem substituir esse mecanismo em uma fase posterior.
+- Não há autenticação/autorização nesta fase; mantenha a aplicação em ambiente local confiável.
+
+Embeddings, busca vetorial, RAG, comparação e interface permanecem nas próximas fases.
