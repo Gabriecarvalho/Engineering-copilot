@@ -18,6 +18,7 @@
 6. Aguarde as verificações e a revisão antes de integrar.
 
 Não faça commits diretamente em `main`. Promova para `main` somente versões estáveis.
+No GitHub, `main` exige Pull Request, a verificação `Backend tests and Compose validation` e não permite force-push. Ajuste a quantidade de aprovações exigida quando houver outros colaboradores.
 
 ## Antes de abrir o Pull Request
 
