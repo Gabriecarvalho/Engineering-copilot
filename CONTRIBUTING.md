@@ -20,6 +20,16 @@
 Não faça commits diretamente em `main`. Promova para `main` somente versões estáveis.
 No GitHub, `main` exige Pull Request, a verificação `Backend tests and Compose validation` e não permite force-push. Ajuste a quantidade de aprovações exigida quando houver outros colaboradores.
 
+## Padrão de merge
+
+Integre Pull Requests usando **Squash and merge**. O título do commit resultante deve seguir Conventional Commits (`<type>(<scope>): <description>`), por exemplo:
+
+```text
+chore(infra): establish local Engineering Copilot foundation
+```
+
+Assim, cada Pull Request gera um commit consolidado, com uma mensagem consistente com o histórico do projeto.
+
 ## Antes de abrir o Pull Request
 
 - Execute `python -m pytest`.
