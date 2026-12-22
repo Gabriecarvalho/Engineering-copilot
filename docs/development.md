@@ -40,6 +40,23 @@ python -m pytest
 
 Os testes de API usam SQLite em memória, storage temporário e PDFs gerados durante a execução. Não precisam de Docker nem de PostgreSQL ativo.
 
+## Validar o frontend
+
+Com Node.js 22+:
+
+```powershell
+Set-Location frontend
+npm ci
+npm run lint
+npm test
+npx tsc --noEmit
+npm run build
+```
+
+O workflow do GitHub Actions executa essas verificações junto com os testes do
+backend, a validação do Compose e das migrações. Para testar o fluxo demonstrável
+com PDFs sintéticos e Ollama local, siga [demo.md](demo.md).
+
 ## Operação do Compose
 
 - Validar a configuração: `docker compose config`

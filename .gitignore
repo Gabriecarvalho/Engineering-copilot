@@ -14,3 +14,4 @@ storage/*
 !storage/README.md
 models/*
 !models/README.md
+demo-data/generated/

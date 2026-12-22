@@ -75,11 +75,55 @@ Envie uma pergunta e, opcionalmente, limite a busca a um documento. A busca semp
 {
   "query": "Qual é a pressão nominal especificada?",
   "document_id": null,
+  "revision_id": null,
   "limit": 5
 }
 ```
 
-O limite de resultados varia de 1 a 20. Cada resultado inclui o documento, revisão, página, trecho e similaridade. A busca retorna `404` se o projeto não existir e `503` se o modelo de embeddings não estiver disponível ou falhar ao gerar vetores.
+`document_id` e `revision_id` são filtros opcionais. O limite de resultados varia
+de 1 a 20. Cada resultado inclui o documento, revisão, página, trecho e
+similaridade. A busca retorna `404` se o projeto não existir e `503` se o modelo
+de embeddings não estiver disponível ou falhar ao gerar vetores.
+
+### Assistente documental
+
+| Método | Caminho | Descrição |
+|---|---|---|
+| `POST` | `/api/v1/projects/{project_id}/questions` | Responde uma pergunta com trechos recuperados e citações. |
+| `GET` | `/api/v1/projects/{project_id}/conversations?offset=0&limit=20` | Lista conversas do projeto. |
+| `GET` | `/api/v1/projects/{project_id}/conversations/{conversation_id}` | Consulta mensagens e fontes de uma conversa. |
+
+O corpo de `POST /questions` aceita `question` e, opcionalmente,
+`document_id`, `revision_id` e `conversation_id`. Os filtros limitam a busca ao
+documento ou à revisão indicados; `conversation_id` continua limitado ao
+projeto da rota.
+
+```json
+{
+  "question": "Qual é a pressão de projeto?",
+  "document_id": null,
+  "revision_id": null,
+  "conversation_id": null
+}
+```
+
+A resposta inclui `answer`, `conversation_id`, `message_id` e `sources`. Cada
+fonte contém o identificador `[S1]`, documento, revisão, página e trecho
+recuperado. Sem evidências, a API informa que não encontrou conteúdo suficiente
+e não chama o modelo. Ollama indisponível retorna `503`; resposta inválida ou
+citação inexistente retorna `502`.
+
+### Comparação de revisões
+
+| Método | Caminho | Descrição |
+|---|---|---|
+| `POST` | `/api/v1/projects/{project_id}/documents/{document_id}/comparisons` | Compara duas revisões processadas do mesmo documento. |
+
+Envie `old_revision_id` e `new_revision_id`. A resposta contém as revisões
+comparadas, um resumo e as alterações com tipo, categoria, trechos e páginas de
+origem. O diff textual é determinístico; Ollama classifica e resume as mudanças,
+sem substituir o texto extraído como evidência. Revisões iguais ou ainda não
+processadas são rejeitadas; recursos fora do projeto retornam `404`.
 
 São aceitos apenas arquivos com extensão `.pdf` e assinatura de PDF válida. `MAX_UPLOAD_SIZE_MB` tem padrão de 50 MiB. PDFs protegidos por senha ou sem texto extraível (por exemplo, digitalizações sem OCR) ficam com status `FAILED`; OCR não está implementado.
 
