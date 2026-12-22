@@ -7,6 +7,16 @@ from app.models.document import Document, DocumentPage, DocumentRevision
 
 
 class DocumentRepository:
+    def get_active_in_project(
+        self, session: Session, project_id: UUID, document_id: UUID
+    ) -> Document | None:
+        statement = select(Document).where(
+            Document.id == document_id,
+            Document.project_id == project_id,
+            Document.is_deleted.is_(False),
+        )
+        return session.scalar(statement)
+
     def get(self, session: Session, document_id: UUID) -> Document | None:
         statement = (
             select(Document)
@@ -56,6 +66,22 @@ class DocumentRepository:
             .options(selectinload(DocumentRevision.pages))
         )
         return session.scalar(statement)
+
+    def get_revisions_for_document(
+        self,
+        session: Session,
+        document_id: UUID,
+        revision_ids: set[UUID],
+    ) -> list[DocumentRevision]:
+        statement = (
+            select(DocumentRevision)
+            .where(
+                DocumentRevision.document_id == document_id,
+                DocumentRevision.id.in_(revision_ids),
+            )
+            .options(selectinload(DocumentRevision.pages))
+        )
+        return list(session.scalars(statement))
 
     def list_pages(self, session: Session, revision_id: UUID) -> list[DocumentPage]:
         statement = (
