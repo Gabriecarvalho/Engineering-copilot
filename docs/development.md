@@ -6,6 +6,7 @@
 2. Inicie o banco e a API com `docker compose up --build`.
 3. Acesse `/docs` para explorar a API ou `/health/ready` para conferir a conexão com o banco.
 4. Configure `MAX_UPLOAD_SIZE_MB` se precisar alterar o limite de upload (padrão: 50 MiB).
+5. Para indexar e buscar documentos, prepare os pesos locais conforme [models/README.md](../models/README.md). O caminho padrão dentro do container é `/app/models/multilingual-e5-small`.
 
 Os PDFs originais são gravados no volume persistente `document_storage`. O processamento atual usa `BackgroundTasks`; não é necessária outra fila para executar o MVP.
 

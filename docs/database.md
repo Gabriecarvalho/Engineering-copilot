@@ -8,8 +8,11 @@ O serviço `db` usa PostgreSQL 16 com a imagem `pgvector/pgvector:pg16`. A exten
 - **documents:** projeto, nome, categoria, descrição e exclusão lógica.
 - **document_revisions:** número da revisão, caminho do arquivo, SHA-256, nome original, MIME type, estado e erro de processamento.
 - **document_pages:** texto extraído, indexado pelo número da página dentro da revisão.
+- **document_chunks:** trecho de texto com página, índice, offsets de caracteres e embedding `vector(384)`, vinculado a uma revisão.
 
 Os IDs são UUID. Os documentos têm chave estrangeira para o projeto. Números de revisão são únicos dentro do mesmo documento, e cada página aparece uma vez por revisão. As revisões mantêm o arquivo original fora do banco de dados.
+
+Extração (`processing_status`) e indexação (`indexing_status`) têm estado e erro próprios. Chunks são únicos por revisão e posição; um índice HNSW PostgreSQL com `vector_cosine_ops` acelera a busca por cosseno. A consulta também filtra por projeto, documento ativo e revisão com ambos os estados `COMPLETED`.
 
 ## Configuração
 
@@ -29,4 +32,4 @@ O backend aguarda o healthcheck do PostgreSQL e executa `alembic upgrade head` a
 docker compose exec backend alembic current
 ```
 
-As migrações criam as tabelas de projetos, documentos, revisões e páginas. Não remova o volume do banco para aplicá-las. `docker compose down -v` remove permanentemente os dados persistidos.
+As migrações criam as tabelas de projetos, documentos, revisões, páginas e chunks, além da extensão pgvector e do índice vetorial. Não remova o volume do banco para aplicá-las. `docker compose down -v` remove permanentemente os dados persistidos.
