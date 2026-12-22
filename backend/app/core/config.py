@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://ollama:11434"
     ollama_model: str = "qwen2.5:3b"
     ollama_timeout_seconds: int = Field(default=120, ge=1, le=600)
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     database_url: str = (
         "postgresql+psycopg://engineering_copilot:"
         "local-development-only@localhost:5432/engineering_copilot"
@@ -29,6 +30,10 @@ class Settings(BaseSettings):
     @property
     def max_upload_size_bytes(self) -> int:
         return self.max_upload_size_mb * 1024 * 1024
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @model_validator(mode="after")
     def validate_chunk_overlap(self) -> "Settings":

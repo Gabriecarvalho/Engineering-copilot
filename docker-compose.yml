@@ -33,6 +33,7 @@ services:
       EMBEDDING_MODEL_PATH: ${EMBEDDING_MODEL_PATH:-/app/models/multilingual-e5-small}
       CHUNK_SIZE_CHARS: ${CHUNK_SIZE_CHARS:-1200}
       CHUNK_OVERLAP_CHARS: ${CHUNK_OVERLAP_CHARS:-150}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
@@ -62,6 +63,20 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+    networks:
+      - engineering_copilot
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
     networks:
       - engineering_copilot
     restart: unless-stopped

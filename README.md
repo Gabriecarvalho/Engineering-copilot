@@ -2,7 +2,7 @@
 
 Plataforma local de inteligência documental para engenharia. O objetivo é ajudar equipes a localizar informações em documentos técnicos, responder perguntas com referências às fontes e comparar revisões sem depender de serviços pagos de IA.
 
-> **Estado do projeto:** Fase 5 — comparação textual de revisões, classificação semântica local e referências às páginas.
+> **Estado do projeto:** Fase 6 — interface web local para projetos, documentos, chat com fontes e comparação de revisões.
 
 ## O problema
 
@@ -17,26 +17,25 @@ Projetos de engenharia acumulam especificações, memoriais, relatórios e revis
 - Persistir o histórico de conversas por projeto.
 - Comparar revisões preservando diferenças textuais exatas e páginas de origem.
 - Classificar e resumir alterações com o modelo local Ollama.
+- Acompanhar projetos e processamento documental em um dashboard responsivo.
+- Consultar documentos pelo chat e visualizar as fontes citadas por página e revisão.
+- Comparar revisões diretamente pela interface.
 
-## Arquitetura inicial
+## Arquitetura
 
 ```text
-Cliente HTTP
-    |
-    v
-FastAPI (backend) ---- PostgreSQL 16 + pgvector
-    |
-    +---- armazenamento persistente de arquivos
-    |
-    +---- Ollama (perfil opcional; inferência local)
+Navegador -> Next.js (frontend) -> FastAPI (backend) -> PostgreSQL 16 + pgvector
+                                      |               -> armazenamento persistente
+                                      +--------------- Ollama (perfil opcional)
 ```
 
-O backend usa FastAPI, SQLAlchemy, Alembic e PyMuPDF. A extração e indexação são agendadas por `BackgroundTasks` no processo da API. Seus estados são independentes e consultáveis por revisão; a busca usa embeddings locais e PostgreSQL/pgvector.
+O frontend Next.js consome exclusivamente a API FastAPI. O backend usa SQLAlchemy, Alembic e PyMuPDF. A extração e indexação são agendadas por `BackgroundTasks` no processo da API. Seus estados são independentes e consultáveis por revisão; a busca usa embeddings locais e PostgreSQL/pgvector.
 
 ## Pré-requisitos
 
 - Docker Desktop com Docker Compose v2.
 - Git.
+- Node.js 22+ e npm (somente para executar ou validar o frontend fora do Docker).
 - Python 3.12+ (necessário para executar testes localmente; não é necessário para iniciar os containers).
 
 ## Início rápido com Docker
@@ -49,17 +48,24 @@ Copy-Item .env.example .env
 
 Altere `POSTGRES_PASSWORD` e mantenha o mesmo valor na URL de `DATABASE_URL`. O valor fornecido no exemplo é apenas para desenvolvimento local.
 
-Inicie a API e o banco:
+Inicie o frontend, API e banco:
 
 ```bash
 docker compose up --build
 ```
 
 - API: <http://localhost:8000>
+- Frontend: <http://localhost:3000>
 - Documentação interativa: <http://localhost:8000/docs>
 - Liveness: <http://localhost:8000/health/live>
 - Prontidão (inclui conexão com o banco): <http://localhost:8000/health/ready>
 - PostgreSQL: `localhost:5432` (configurável em `.env`)
+
+O frontend se conecta à API em `NEXT_PUBLIC_API_BASE_URL`. Como essa variável é
+incorporada durante o build, atualize-a antes de reconstruir o container quando a
+API não estiver em `http://localhost:8000`. Configure as origens permitidas pelo
+CORS em `CORS_ORIGINS` (separadas por vírgula). CORS permite a comunicação do
+navegador, mas **não substitui autenticação ou autorização**.
 
 As migrações Alembic são aplicadas na inicialização do backend. Para executá-las manualmente:
 
@@ -180,6 +186,11 @@ backend/
   requirements.txt
   requirements-dev.txt
   Dockerfile
+frontend/
+  src/app/               # Dashboard, projetos, documentos, chat e comparação
+  src/components/        # Navegação, formulários e estados de processamento
+  src/lib/               # Cliente HTTP e tipos compartilhados da interface
+  Dockerfile
 docs/                    # Arquitetura, banco, API e desenvolvimento
 infrastructure/docker/   # Recursos de infraestrutura adicionais
 models/                  # Instruções para modelos locais
@@ -194,7 +205,7 @@ docker-compose.yml
 3. **Busca:** chunking, multilingual-e5-small e busca vetorial. (Em implementação.)
 4. **Assistente:** RAG local, referências e histórico.
 5. **Comparação:** diferenças textuais e análise de alterações. (Em implementação.)
-6. **Interface:** dashboard, documentos, chat e comparação.
+6. **Interface:** dashboard, documentos, chat e comparação. (Em implementação.)
 7. **Finalização:** ampliar CI, executar testes de integração, finalizar documentação e preparar a demonstração.
 
 ## GitHub e contribuição
