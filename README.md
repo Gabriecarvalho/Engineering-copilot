@@ -2,7 +2,7 @@
 
 Plataforma local de inteligência documental para engenharia. O objetivo é ajudar equipes a localizar informações em documentos técnicos, responder perguntas com referências às fontes e comparar revisões sem depender de serviços pagos de IA.
 
-> **Estado do projeto:** Fase 4 — assistente RAG local com busca semântica, citações por documento/revisão/página e histórico por projeto.
+> **Estado do projeto:** Fase 5 — comparação textual de revisões, classificação semântica local e referências às páginas.
 
 ## O problema
 
@@ -15,6 +15,8 @@ Projetos de engenharia acumulam especificações, memoriais, relatórios e revis
 - Buscar trechos relevantes usando embeddings e PostgreSQL/pgvector.
 - Responder perguntas com RAG local e citações de documento, revisão e página.
 - Persistir o histórico de conversas por projeto.
+- Comparar revisões preservando diferenças textuais exatas e páginas de origem.
+- Classificar e resumir alterações com o modelo local Ollama.
 
 ## Arquitetura inicial
 
@@ -146,6 +148,7 @@ Arquivos enviados são mantidos no volume `document_storage`. Para preservar tod
 | `POST` | `/api/v1/projects/{project_id}/questions` | Responde uma pergunta com contexto recuperado, fontes e histórico opcional. |
 | `GET` | `/api/v1/projects/{project_id}/conversations` | Lista conversas do projeto. |
 | `GET` | `/api/v1/projects/{project_id}/conversations/{conversation_id}` | Consulta mensagens e citações de uma conversa do projeto. |
+| `POST` | `/api/v1/projects/{project_id}/documents/{document_id}/comparisons` | Compara duas revisões processadas e retorna relatório com alterações e páginas. |
 | `GET`, `DELETE` | `/api/v1/documents/{document_id}` | Consulta ou arquiva logicamente um documento. |
 | `POST` | `/api/v1/documents/{document_id}/revisions` | Envia uma nova revisão do documento. |
 | `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}` | Consulta status de processamento da revisão. |
@@ -156,6 +159,8 @@ Arquivos enviados são mantidos no volume `document_storage`. Para preservar tod
 O limite de upload padrão é 50 MiB, configurável com `MAX_UPLOAD_SIZE_MB`. Somente PDFs com assinatura válida são aceitos. PDFs protegidos por senha ou sem texto extraível (por exemplo, digitalizações sem camada OCR) ficam com status de processamento `FAILED`. A indexação tem status próprio; se o modelo não estiver preparado, a extração continua disponível e a indexação pode ser repetida após preparar o modelo. A busca requer que a revisão tenha sido extraída e indexada, limita os resultados ao projeto informado e aceita `document_id`, `revision_id` e `limit` de 1 a 20.
 
 Para fazer uma pergunta, envie `{"question":"Qual é a pressão nominal?","document_id":"<uuid-opcional>","revision_id":"<uuid-opcional>","conversation_id":"<uuid-opcional>"}` ao endpoint de perguntas. A resposta inclui o ID da conversa, o conteúdo da resposta e fontes identificadas como `[S1]`, com documento, revisão, página e trecho. Sem evidências recuperadas, a API retorna uma resposta explícita de insuficiência documental sem consultar o modelo. Conversas e mensagens são persistidas no banco e limitadas ao projeto da rota. O Ollama indisponível resulta em `503`; resposta inválida do modelo ou citação inexistente resulta em `502`.
+
+Para comparar revisões do mesmo documento, envie `old_revision_id` e `new_revision_id` ao endpoint de comparações. As duas revisões precisam ter sido processadas. O relatório identifica adições, remoções e modificações por diff textual determinístico, preserva os trechos anteriores/atuais e suas páginas, e acrescenta categoria e resumo semântico do modelo local. A análise do LLM contextualiza as diferenças, mas nunca substitui o texto extraído como evidência. Revisões de outro documento/projeto são rejeitadas; falhas do Ollama retornam erro explícito.
 
 ## Estrutura do projeto
 
@@ -188,7 +193,7 @@ docker-compose.yml
 2. **Documentos:** projetos, upload, versões e extração de PDF. (Em implementação no PR da Fase 2.)
 3. **Busca:** chunking, multilingual-e5-small e busca vetorial. (Em implementação.)
 4. **Assistente:** RAG local, referências e histórico.
-5. **Comparação:** diferenças textuais e análise de alterações.
+5. **Comparação:** diferenças textuais e análise de alterações. (Em implementação.)
 6. **Interface:** dashboard, documentos, chat e comparação.
 7. **Finalização:** ampliar CI, executar testes de integração, finalizar documentação e preparar a demonstração.
 

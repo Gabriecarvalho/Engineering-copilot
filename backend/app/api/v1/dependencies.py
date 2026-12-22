@@ -12,6 +12,7 @@ from app.services.projects import ProjectService
 from app.services.storage import DocumentStorage
 from app.services.vector_search import SemanticSearchService
 from app.services.rag_chat import RAGChatService
+from app.services.revision_comparison import RevisionComparisonService
 
 
 def get_project_service() -> ProjectService:
@@ -61,3 +62,9 @@ def get_rag_chat_service(
     language_model: LanguageModelService = Depends(get_language_model_service),
 ) -> RAGChatService:
     return RAGChatService(search, language_model)
+
+
+def get_revision_comparison_service(
+    language_model: LanguageModelService = Depends(get_language_model_service),
+) -> RevisionComparisonService:
+    return RevisionComparisonService(language_model)

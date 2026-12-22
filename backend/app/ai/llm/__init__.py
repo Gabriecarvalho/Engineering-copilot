@@ -5,6 +5,11 @@ from app.ai.llm.service import (
     OllamaLanguageModelService,
     LanguageModelResponseError,
     LanguageModelUnavailableError,
+    RevisionAnalysis,
+    RevisionChangeAnalysis,
+    RevisionChangeCategory,
+    RevisionChangeEvidence,
+    RevisionChangeType,
 )
 
 __all__ = [
@@ -14,4 +19,9 @@ __all__ = [
     "LanguageModelService",
     "LanguageModelUnavailableError",
     "OllamaLanguageModelService",
+    "RevisionAnalysis",
+    "RevisionChangeAnalysis",
+    "RevisionChangeCategory",
+    "RevisionChangeEvidence",
+    "RevisionChangeType",
 ]
