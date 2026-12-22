@@ -46,7 +46,9 @@ O código do projeto é removido de espaços nas extremidades e normalizado para
 | `POST` | `/api/v1/documents/{document_id}/revisions` | Envia outra revisão do documento. |
 | `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}` | Consulta os dados e o status de processamento da revisão. |
 | `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}/pages` | Consulta o texto extraído por página após o processamento. |
+| `POST` | `/api/v1/documents/{document_id}/revisions/{revision_id}/index` | Reprocessa os chunks e embeddings de uma revisão extraída. |
 | `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}/download` | Baixa o PDF original. |
+| `POST` | `/api/v1/projects/{project_id}/search` | Busca semanticamente nos documentos indexados do projeto. |
 
 O envio utiliza `multipart/form-data`. O primeiro envio aceita:
 
@@ -58,11 +60,25 @@ O envio utiliza `multipart/form-data`. O primeiro envio aceita:
 
 O envio de revisões seguintes aceita `file` e `revision_number`, que deve ser único dentro do documento. Os endpoints de upload retornam `202 Accepted` com o documento e a revisão. Consulte o endpoint da revisão até o status ser `COMPLETED` ou `FAILED`.
 
-Os status de processamento são `PENDING`, `PROCESSING`, `COMPLETED` e `FAILED`. Revisões com falha incluem um código estável em `processing_error`. O texto por página só fica disponível após uma extração concluída.
+Extração e indexação têm status independentes (`PENDING`, `PROCESSING`, `COMPLETED` e `FAILED`), consultáveis no endpoint da revisão. Uma falha de embeddings não remove o texto extraído; depois de preparar os pesos, use o endpoint `/index` para repetir a indexação. O retry retorna `409` enquanto outra indexação estiver pendente ou em andamento.
+
+### Busca semântica
+
+Envie uma pergunta e, opcionalmente, limite a busca a um documento. A busca sempre exige o projeto e não retorna documentos arquivados nem revisões sem extração e indexação concluídas.
+
+```json
+{
+  "query": "Qual é a pressão nominal especificada?",
+  "document_id": null,
+  "limit": 5
+}
+```
+
+O limite de resultados varia de 1 a 20. Cada resultado inclui o documento, revisão, página, trecho e similaridade. A busca retorna `404` se o projeto não existir e `503` se o modelo de embeddings não estiver disponível ou falhar ao gerar vetores.
 
 São aceitos apenas arquivos com extensão `.pdf` e assinatura de PDF válida. `MAX_UPLOAD_SIZE_MB` tem padrão de 50 MiB. PDFs protegidos por senha ou sem texto extraível (por exemplo, digitalizações sem OCR) ficam com status `FAILED`; OCR não está implementado.
 
-Erros esperados incluem `404` para recursos inexistentes, `409` para número de revisão duplicado ou páginas solicitadas antes do processamento, `413` para arquivos acima do limite e `415` para arquivo inválido ou tipo não suportado.
+Erros esperados incluem `404` para recursos inexistentes, `409` para número de revisão duplicado, retry em andamento ou páginas solicitadas antes do processamento, `413` para arquivos acima do limite, `415` para arquivo inválido ou tipo não suportado e `503` para indisponibilidade do modelo de embeddings.
 
 ## Limitações atuais
 

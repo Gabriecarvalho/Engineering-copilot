@@ -1,5 +1,11 @@
+from pathlib import Path
+
 import pymupdf
 from fastapi.testclient import TestClient
+
+from app.ai.embeddings.service import SentenceTransformerEmbeddingService
+from app.api.v1.dependencies import get_embedding_service
+from app.main import app
 
 
 def create_pdf(*page_texts: str) -> bytes:
@@ -63,6 +69,7 @@ def test_upload_process_version_and_download_pdf(api_client: TestClient) -> None
     )
     assert status_response.status_code == 200
     assert status_response.json()["processing_status"] == "COMPLETED"
+    assert status_response.json()["indexing_status"] == "COMPLETED"
     assert status_response.json()["page_count"] == 2
 
     page_response = api_client.get(
@@ -89,6 +96,7 @@ def test_upload_process_version_and_download_pdf(api_client: TestClient) -> None
     revisions = api_client.get(f"/api/v1/documents/{document['id']}").json()["revisions"]
     assert {revision["revision_number"] for revision in revisions} == {"01", "02"}
     assert all(revision["processing_status"] == "COMPLETED" for revision in revisions)
+    assert all(revision["indexing_status"] == "COMPLETED" for revision in revisions)
 
 
 def test_upload_rejects_non_pdf_and_oversized_files(api_client: TestClient) -> None:
@@ -134,6 +142,8 @@ def test_corrupt_pdf_fails_processing_and_duplicate_revision_is_rejected(
     assert status_response.status_code == 200
     assert status_response.json()["processing_status"] == "FAILED"
     assert status_response.json()["processing_error"] == "invalid_or_corrupted_pdf"
+    assert status_response.json()["indexing_status"] == "FAILED"
+    assert status_response.json()["indexing_error"] == "document_processing_failed"
 
     duplicate = api_client.post(
         f"/api/v1/documents/{document['id']}/revisions",
@@ -142,6 +152,58 @@ def test_corrupt_pdf_fails_processing_and_duplicate_revision_is_rejected(
     )
     assert duplicate.status_code == 409
     assert duplicate.json()["detail"] == "document_revision_already_exists"
+
+
+def test_revision_indexing_can_be_retried(api_client: TestClient) -> None:
+    project_id = create_project(api_client)
+    upload = api_client.post(
+        f"/api/v1/projects/{project_id}/documents",
+        data={"name": "Documento", "revision_number": "01"},
+        files={"file": ("document.pdf", create_pdf("Conteudo tecnico"), "application/pdf")},
+    )
+    document = upload.json()
+    revision_id = document["revisions"][0]["id"]
+
+    retry = api_client.post(
+        f"/api/v1/documents/{document['id']}/revisions/{revision_id}/index"
+    )
+
+    assert retry.status_code == 202
+    assert retry.json()["indexing_status"] == "PENDING"
+    status_response = api_client.get(
+        f"/api/v1/documents/{document['id']}/revisions/{revision_id}"
+    )
+    assert status_response.json()["indexing_status"] == "COMPLETED"
+
+
+def test_missing_embedding_model_does_not_discard_extracted_pages(
+    api_client: TestClient, tmp_path: Path
+) -> None:
+    project_id = create_project(api_client)
+    app.dependency_overrides[get_embedding_service] = lambda: SentenceTransformerEmbeddingService(
+        tmp_path / "missing-model"
+    )
+    upload = api_client.post(
+        f"/api/v1/projects/{project_id}/documents",
+        data={"name": "Documento", "revision_number": "01"},
+        files={"file": ("document.pdf", create_pdf("Texto extraido"), "application/pdf")},
+    )
+    assert upload.status_code == 202
+    document = upload.json()
+    revision = document["revisions"][0]
+
+    status_response = api_client.get(
+        f"/api/v1/documents/{document['id']}/revisions/{revision['id']}"
+    )
+    pages_response = api_client.get(
+        f"/api/v1/documents/{document['id']}/revisions/{revision['id']}/pages"
+    )
+
+    assert status_response.json()["processing_status"] == "COMPLETED"
+    assert status_response.json()["indexing_status"] == "FAILED"
+    assert status_response.json()["indexing_error"] == "embedding_model_not_found"
+    assert pages_response.status_code == 200
+    assert "Texto extraido" in pages_response.json()["pages"][0]["content"]
 
 
 def test_archived_documents_are_hidden_from_project_listing(api_client: TestClient) -> None:

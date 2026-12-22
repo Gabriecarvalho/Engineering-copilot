@@ -30,11 +30,14 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-engineering_copilot}:${POSTGRES_PASSWORD:-local-development-only}@db:5432/${POSTGRES_DB:-engineering_copilot}}
       STORAGE_PATH: ${STORAGE_PATH:-/app/storage}
       MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-50}
+      EMBEDDING_MODEL_PATH: ${EMBEDDING_MODEL_PATH:-/app/models/multilingual-e5-small}
+      CHUNK_SIZE_CHARS: ${CHUNK_SIZE_CHARS:-1200}
+      CHUNK_OVERLAP_CHARS: ${CHUNK_OVERLAP_CHARS:-150}
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
       - document_storage:/app/storage
-      - local_models:/app/models:ro
+      - ./models:/app/models:ro
     depends_on:
       db:
         condition: service_healthy
@@ -73,7 +76,6 @@ services:
 volumes:
   postgres_data:
   document_storage:
-  local_models:
   ollama_data:
 
 networks:

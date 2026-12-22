@@ -1,4 +1,19 @@
-from app.models.document import Document, DocumentPage, DocumentRevision, ProcessingStatus
+from app.models.document import (
+    Document,
+    DocumentChunk,
+    DocumentPage,
+    DocumentRevision,
+    IndexingStatus,
+    ProcessingStatus,
+)
 from app.models.project import Project
 
-__all__ = ["Document", "DocumentPage", "DocumentRevision", "ProcessingStatus", "Project"]
+__all__ = [
+    "Document",
+    "DocumentChunk",
+    "DocumentPage",
+    "DocumentRevision",
+    "IndexingStatus",
+    "ProcessingStatus",
+    "Project",
+]

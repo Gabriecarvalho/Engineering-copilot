@@ -2,7 +2,7 @@
 
 Plataforma local de inteligência documental para engenharia. O objetivo é ajudar equipes a localizar informações em documentos técnicos, responder perguntas com referências às fontes e comparar revisões sem depender de serviços pagos de IA.
 
-> **Estado do projeto:** Fase 2 — gerenciamento de projetos e documentos, upload/versionamento de PDFs e extração de texto por página. Busca semântica, chat, comparação e interface serão implementados nas próximas fases.
+> **Estado do projeto:** Fase 3 — busca semântica local em PDFs, com chunks, embeddings `multilingual-e5-small` e recuperação vetorial por projeto.
 
 ## O problema
 
@@ -30,7 +30,7 @@ FastAPI (backend) ---- PostgreSQL 16 + pgvector
     +---- Ollama (perfil opcional; etapas futuras)
 ```
 
-O backend usa FastAPI, SQLAlchemy, Alembic e PyMuPDF. O processamento é agendado por `BackgroundTasks` no processo da API; o estado e erros ficam consultáveis por revisão. Embeddings e inferência local serão integrados nas próximas fases.
+O backend usa FastAPI, SQLAlchemy, Alembic e PyMuPDF. A extração e indexação são agendadas por `BackgroundTasks` no processo da API. Seus estados são independentes e consultáveis por revisão; a busca usa embeddings locais e PostgreSQL/pgvector.
 
 ## Pré-requisitos
 
@@ -87,7 +87,7 @@ Os testes usam um banco SQLite temporário e PDFs gerados durante a execução; 
 
 ## Modelos locais
 
-O modelo de embeddings planejado é `intfloat/multilingual-e5-small` (384 dimensões). Os modelos devem ser preparados explicitamente e armazenados localmente; nenhum download de modelo ocorre ao subir os containers. Consulte [models/README.md](models/README.md) para os requisitos de execução offline.
+O modelo de embeddings é `intfloat/multilingual-e5-small` (384 dimensões). Prepare os pesos explicitamente em `models/multilingual-e5-small` antes de indexar documentos; a API não baixa modelos ao iniciar. Consulte [models/README.md](models/README.md) para instruções.
 
 Ollama está disponível como serviço opcional, mas ainda não é necessário para a Fase 2:
 
@@ -140,13 +140,15 @@ Arquivos enviados são mantidos no volume `document_storage`. Para preservar tod
 | `GET`, `PATCH` | `/api/v1/projects/{project_id}` | Consulta ou atualiza um projeto. |
 | `POST` | `/api/v1/projects/{project_id}/documents` | Envia um PDF e cria o documento com a primeira revisão. |
 | `GET` | `/api/v1/projects/{project_id}/documents` | Lista documentos não arquivados do projeto. |
+| `POST` | `/api/v1/projects/{project_id}/search` | Busca trechos semanticamente relevantes dentro do projeto. |
 | `GET`, `DELETE` | `/api/v1/documents/{document_id}` | Consulta ou arquiva logicamente um documento. |
 | `POST` | `/api/v1/documents/{document_id}/revisions` | Envia uma nova revisão do documento. |
 | `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}` | Consulta status de processamento da revisão. |
 | `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}/pages` | Consulta texto extraído, por página. |
+| `POST` | `/api/v1/documents/{document_id}/revisions/{revision_id}/index` | Reprocessa a indexação de uma revisão extraída. |
 | `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}/download` | Baixa o PDF original. |
 
-O limite de upload padrão é 50 MiB, configurável com `MAX_UPLOAD_SIZE_MB`. Somente PDFs com assinatura válida são aceitos. PDFs protegidos por senha ou sem texto extraível (por exemplo, digitalizações sem camada OCR) ficam com status `FAILED`.
+O limite de upload padrão é 50 MiB, configurável com `MAX_UPLOAD_SIZE_MB`. Somente PDFs com assinatura válida são aceitos. PDFs protegidos por senha ou sem texto extraível (por exemplo, digitalizações sem camada OCR) ficam com status de processamento `FAILED`. A indexação tem status próprio; se o modelo não estiver preparado, a extração continua disponível e a indexação pode ser repetida após preparar o modelo. A busca requer que a revisão tenha sido extraída e indexada, limita os resultados ao projeto informado e aceita `document_id` opcional e `limit` de 1 a 20. A API responde `503` quando o modelo de embeddings não está disponível.
 
 ## Estrutura do projeto
 
@@ -177,7 +179,7 @@ docker-compose.yml
 
 1. **Fundação:** API, PostgreSQL/pgvector, migrações, Docker Compose e CI básico.
 2. **Documentos:** projetos, upload, versões e extração de PDF. (Em implementação no PR da Fase 2.)
-3. **Busca:** chunking, multilingual-e5-small e busca vetorial.
+3. **Busca:** chunking, multilingual-e5-small e busca vetorial. (Em implementação.)
 4. **Assistente:** RAG local, referências e histórico.
 5. **Comparação:** diferenças textuais e análise de alterações.
 6. **Interface:** dashboard, documentos, chat e comparação.
