@@ -4,12 +4,14 @@ from pathlib import Path
 from fastapi import Depends
 
 from app.ai.embeddings.service import EmbeddingService, SentenceTransformerEmbeddingService
+from app.ai.llm.service import LanguageModelService, OllamaLanguageModelService
 from app.core.config import Settings, get_settings
 from app.repositories.vector_search import VectorSearchRepository
 from app.services.documents import DocumentService
 from app.services.projects import ProjectService
 from app.services.storage import DocumentStorage
 from app.services.vector_search import SemanticSearchService
+from app.services.rag_chat import RAGChatService
 
 
 def get_project_service() -> ProjectService:
@@ -42,3 +44,20 @@ def get_search_service(
     embeddings: EmbeddingService = Depends(get_embedding_service),
 ) -> SemanticSearchService:
     return SemanticSearchService(embeddings, VectorSearchRepository())
+
+
+def get_language_model_service(
+    settings: Settings = Depends(get_settings),
+) -> LanguageModelService:
+    return OllamaLanguageModelService(
+        settings.ollama_base_url,
+        settings.ollama_model,
+        settings.ollama_timeout_seconds,
+    )
+
+
+def get_rag_chat_service(
+    search: SemanticSearchService = Depends(get_search_service),
+    language_model: LanguageModelService = Depends(get_language_model_service),
+) -> RAGChatService:
+    return RAGChatService(search, language_model)

@@ -95,7 +95,7 @@ class SentenceTransformerEmbeddingService:
                         str(self.model_path),
                         local_files_only=True,
                     )
-                except (OSError, RuntimeError, ValueError) as exc:
+                except (ImportError, OSError, RuntimeError, ValueError) as exc:
                     raise EmbeddingModelUnavailableError(
                         "embedding_model_load_failed"
                     ) from exc

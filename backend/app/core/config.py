@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = Field(default=50, ge=1, le=500)
     chunk_size_chars: int = Field(default=1200, ge=200, le=5000)
     chunk_overlap_chars: int = Field(default=150, ge=0, le=1000)
+    ollama_base_url: str = "http://ollama:11434"
+    ollama_model: str = "qwen2.5:3b"
+    ollama_timeout_seconds: int = Field(default=120, ge=1, le=600)
     database_url: str = (
         "postgresql+psycopg://engineering_copilot:"
         "local-development-only@localhost:5432/engineering_copilot"
