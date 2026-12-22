@@ -6,6 +6,11 @@
 
 A documentação interativa do OpenAPI fica disponível em `/docs`.
 
+O CORS aceita por padrão as origens locais `http://localhost:3000` e
+`http://127.0.0.1:3000`. Configure outras origens com `CORS_ORIGINS`, como uma
+lista separada por vírgulas. Essa configuração habilita chamadas do navegador e
+não substitui autenticação nem autorização.
+
 ## Saúde
 
 | Método | Caminho | Descrição |
