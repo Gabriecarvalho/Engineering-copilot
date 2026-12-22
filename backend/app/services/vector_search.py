@@ -36,12 +36,14 @@ class SemanticSearchService:
             query_embedding=query_embedding,
             limit=request.limit,
             document_id=request.document_id,
+            revision_id=request.revision_id,
         )
         return SearchResponse(
             project_id=project_id,
             query=request.query,
             results=[
                 SearchResultRead(
+                    chunk_id=match.chunk_id,
                     document_id=match.document_id,
                     document_name=match.document_name,
                     revision_id=match.revision_id,

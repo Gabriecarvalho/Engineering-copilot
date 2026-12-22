@@ -2,10 +2,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.api.v1.routes.documents import router as documents_router
+from app.api.v1.routes.chat import router as chat_router
 from app.api.v1.routes.health import router as health_router
 from app.api.v1.routes.projects import router as projects_router
 from app.api.v1.routes.search import router as search_router
 from app.ai.embeddings.service import EmbeddingGenerationError, EmbeddingModelUnavailableError
+from app.ai.llm.service import LanguageModelResponseError, LanguageModelUnavailableError
 from app.core.config import get_settings
 from app.services.errors import (
     InvalidUploadError,
@@ -25,6 +27,7 @@ app.include_router(health_router)
 app.include_router(projects_router)
 app.include_router(documents_router)
 app.include_router(search_router)
+app.include_router(chat_router)
 
 
 @app.exception_handler(EmbeddingModelUnavailableError)
@@ -34,6 +37,20 @@ async def embedding_service_unavailable_handler(
     exc: EmbeddingModelUnavailableError | EmbeddingGenerationError,
 ) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
+@app.exception_handler(LanguageModelUnavailableError)
+async def language_model_unavailable_handler(
+    request: Request, exc: LanguageModelUnavailableError
+) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
+@app.exception_handler(LanguageModelResponseError)
+async def language_model_response_error_handler(
+    request: Request, exc: LanguageModelResponseError
+) -> JSONResponse:
+    return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @app.exception_handler(ResourceNotFoundError)

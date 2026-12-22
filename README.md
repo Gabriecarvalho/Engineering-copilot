@@ -2,7 +2,7 @@
 
 Plataforma local de inteligência documental para engenharia. O objetivo é ajudar equipes a localizar informações em documentos técnicos, responder perguntas com referências às fontes e comparar revisões sem depender de serviços pagos de IA.
 
-> **Estado do projeto:** Fase 3 — busca semântica local em PDFs, com chunks, embeddings `multilingual-e5-small` e recuperação vetorial por projeto.
+> **Estado do projeto:** Fase 4 — assistente RAG local com busca semântica, citações por documento/revisão/página e histórico por projeto.
 
 ## O problema
 
@@ -13,9 +13,8 @@ Projetos de engenharia acumulam especificações, memoriais, relatórios e revis
 - Gerenciar projetos, documentos e revisões.
 - Enviar PDFs, manter os arquivos originais e extrair texto por página localmente.
 - Buscar trechos relevantes usando embeddings e PostgreSQL/pgvector.
-- Responder perguntas com citações de documento, revisão e página.
-- Comparar revisões preservando as diferenças textuais originais.
-- Gerar relatórios documentais.
+- Responder perguntas com RAG local e citações de documento, revisão e página.
+- Persistir o histórico de conversas por projeto.
 
 ## Arquitetura inicial
 
@@ -27,7 +26,7 @@ FastAPI (backend) ---- PostgreSQL 16 + pgvector
     |
     +---- armazenamento persistente de arquivos
     |
-    +---- Ollama (perfil opcional; etapas futuras)
+    +---- Ollama (perfil opcional; inferência local)
 ```
 
 O backend usa FastAPI, SQLAlchemy, Alembic e PyMuPDF. A extração e indexação são agendadas por `BackgroundTasks` no processo da API. Seus estados são independentes e consultáveis por revisão; a busca usa embeddings locais e PostgreSQL/pgvector.
@@ -89,7 +88,7 @@ Os testes usam um banco SQLite temporário e PDFs gerados durante a execução; 
 
 O modelo de embeddings é `intfloat/multilingual-e5-small` (384 dimensões). Prepare os pesos explicitamente em `models/multilingual-e5-small` antes de indexar documentos; a API não baixa modelos ao iniciar. Consulte [models/README.md](models/README.md) para instruções.
 
-Ollama está disponível como serviço opcional, mas ainda não é necessário para a Fase 2:
+Ollama executa o modelo de linguagem localmente. Para habilitar perguntas com RAG:
 
 ```bash
 docker compose --profile ai up --build
@@ -101,7 +100,10 @@ Baixe um modelo explicitamente após o serviço iniciar:
 docker compose exec ollama ollama pull qwen2.5:3b
 ```
 
-A inferência ainda não está integrada à API nesta fase.
+Configure `OLLAMA_BASE_URL`, `OLLAMA_MODEL` e `OLLAMA_TIMEOUT_SECONDS` no `.env`.
+O modelo padrão é `qwen2.5:3b`; os pesos são baixados explicitamente para o volume
+local do Ollama. A integração padrão usa somente esse serviço local; nenhum provedor
+hospedado externo é integrado.
 
 ## Persistência e encerramento
 
@@ -141,6 +143,9 @@ Arquivos enviados são mantidos no volume `document_storage`. Para preservar tod
 | `POST` | `/api/v1/projects/{project_id}/documents` | Envia um PDF e cria o documento com a primeira revisão. |
 | `GET` | `/api/v1/projects/{project_id}/documents` | Lista documentos não arquivados do projeto. |
 | `POST` | `/api/v1/projects/{project_id}/search` | Busca trechos semanticamente relevantes dentro do projeto. |
+| `POST` | `/api/v1/projects/{project_id}/questions` | Responde uma pergunta com contexto recuperado, fontes e histórico opcional. |
+| `GET` | `/api/v1/projects/{project_id}/conversations` | Lista conversas do projeto. |
+| `GET` | `/api/v1/projects/{project_id}/conversations/{conversation_id}` | Consulta mensagens e citações de uma conversa do projeto. |
 | `GET`, `DELETE` | `/api/v1/documents/{document_id}` | Consulta ou arquiva logicamente um documento. |
 | `POST` | `/api/v1/documents/{document_id}/revisions` | Envia uma nova revisão do documento. |
 | `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}` | Consulta status de processamento da revisão. |
@@ -148,7 +153,9 @@ Arquivos enviados são mantidos no volume `document_storage`. Para preservar tod
 | `POST` | `/api/v1/documents/{document_id}/revisions/{revision_id}/index` | Reprocessa a indexação de uma revisão extraída. |
 | `GET` | `/api/v1/documents/{document_id}/revisions/{revision_id}/download` | Baixa o PDF original. |
 
-O limite de upload padrão é 50 MiB, configurável com `MAX_UPLOAD_SIZE_MB`. Somente PDFs com assinatura válida são aceitos. PDFs protegidos por senha ou sem texto extraível (por exemplo, digitalizações sem camada OCR) ficam com status de processamento `FAILED`. A indexação tem status próprio; se o modelo não estiver preparado, a extração continua disponível e a indexação pode ser repetida após preparar o modelo. A busca requer que a revisão tenha sido extraída e indexada, limita os resultados ao projeto informado e aceita `document_id` opcional e `limit` de 1 a 20. A API responde `503` quando o modelo de embeddings não está disponível.
+O limite de upload padrão é 50 MiB, configurável com `MAX_UPLOAD_SIZE_MB`. Somente PDFs com assinatura válida são aceitos. PDFs protegidos por senha ou sem texto extraível (por exemplo, digitalizações sem camada OCR) ficam com status de processamento `FAILED`. A indexação tem status próprio; se o modelo não estiver preparado, a extração continua disponível e a indexação pode ser repetida após preparar o modelo. A busca requer que a revisão tenha sido extraída e indexada, limita os resultados ao projeto informado e aceita `document_id`, `revision_id` e `limit` de 1 a 20.
+
+Para fazer uma pergunta, envie `{"question":"Qual é a pressão nominal?","document_id":"<uuid-opcional>","revision_id":"<uuid-opcional>","conversation_id":"<uuid-opcional>"}` ao endpoint de perguntas. A resposta inclui o ID da conversa, o conteúdo da resposta e fontes identificadas como `[S1]`, com documento, revisão, página e trecho. Sem evidências recuperadas, a API retorna uma resposta explícita de insuficiência documental sem consultar o modelo. Conversas e mensagens são persistidas no banco e limitadas ao projeto da rota. O Ollama indisponível resulta em `503`; resposta inválida do modelo ou citação inexistente resulta em `502`.
 
 ## Estrutura do projeto
 

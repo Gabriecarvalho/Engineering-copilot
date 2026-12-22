@@ -1,3 +1,4 @@
+import builtins
 from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.embeddings.service import (
     EmbeddingGenerationError,
+    EmbeddingModelUnavailableError,
     SentenceTransformerEmbeddingService,
 )
 from app.api.v1.dependencies import get_embedding_service
@@ -56,6 +58,25 @@ def test_embedding_service_uses_e5_prefixes_and_validates_dimensions(tmp_path: P
         SentenceTransformerEmbeddingService(tmp_path, invalid_model).embed_query("consulta")
 
 
+def test_embedding_service_reports_missing_sentence_transformers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model_path = tmp_path / "model"
+    model_path.mkdir()
+    original_import = builtins.__import__
+
+    def import_without_sentence_transformers(name, *args, **kwargs):
+        if name == "sentence_transformers":
+            raise ImportError("dependency not installed")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_without_sentence_transformers)
+    with pytest.raises(
+        EmbeddingModelUnavailableError, match="embedding_model_load_failed"
+    ):
+        SentenceTransformerEmbeddingService(model_path).embed_query("consulta")
+
+
 def test_chunking_preserves_page_and_applies_overlap() -> None:
     chunks = chunk_pages([(4, "alpha beta gamma delta epsilon")], max_chars=12, overlap_chars=3)
 
@@ -99,6 +120,7 @@ class FakeVectorSearchRepository:
         query_embedding: list[float],
         limit: int,
         document_id: UUID | None = None,
+        revision_id: UUID | None = None,
     ) -> list[RetrievedChunk]:
         self.arguments = {
             "session": session,
@@ -106,9 +128,11 @@ class FakeVectorSearchRepository:
             "query_embedding": query_embedding,
             "limit": limit,
             "document_id": document_id,
+            "revision_id": revision_id,
         }
         return [
             RetrievedChunk(
+                chunk_id=uuid4(),
                 document_id=document_id or uuid4(),
                 document_name="Especificação",
                 revision_id=uuid4(),
@@ -147,6 +171,7 @@ def test_search_scopes_query_to_project_and_optional_document() -> None:
     assert repository.arguments["limit"] == 3
     assert repository.arguments["document_id"] == document_id
     assert response.results[0].document_id == document_id
+    assert response.results[0].chunk_id is not None
     assert response.results[0].page_number == 8
 
 
@@ -183,10 +208,16 @@ class RecordingResult:
 def test_vector_search_statement_filters_active_completed_project_documents() -> None:
     project_id = uuid4()
     document_id = uuid4()
+    revision_id = uuid4()
     session = RecordingSession()
 
     VectorSearchRepository().search(
-        session, project_id, [0.0] * 384, limit=5, document_id=document_id
+        session,
+        project_id,
+        [0.0] * 384,
+        limit=5,
+        document_id=document_id,
+        revision_id=revision_id,
     )
 
     statement = session.statement.compile(dialect=postgresql.dialect())
@@ -198,6 +229,7 @@ def test_vector_search_statement_filters_active_completed_project_documents() ->
     assert "document_chunks.embedding <=>" in sql
     assert project_id in statement.params.values()
     assert document_id in statement.params.values()
+    assert revision_id in statement.params.values()
 
 
 def test_search_reports_unavailable_local_model(api_client, tmp_path: Path) -> None:

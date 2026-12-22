@@ -15,6 +15,7 @@ from app.models.document import (
 
 @dataclass(frozen=True)
 class RetrievedChunk:
+    chunk_id: UUID
     document_id: UUID
     document_name: str
     revision_id: UUID
@@ -33,6 +34,7 @@ class VectorSearchRepository:
         query_embedding: list[float],
         limit: int,
         document_id: UUID | None = None,
+        revision_id: UUID | None = None,
     ) -> list[RetrievedChunk]:
         distance = DocumentChunk.embedding.cosine_distance(query_embedding).label("distance")
         statement = (
@@ -50,10 +52,13 @@ class VectorSearchRepository:
         )
         if document_id is not None:
             statement = statement.where(Document.id == document_id)
+        if revision_id is not None:
+            statement = statement.where(DocumentRevision.id == revision_id)
 
         rows = session.execute(statement).all()
         return [
             RetrievedChunk(
+                chunk_id=chunk.id,
                 document_id=document.id,
                 document_name=document.name,
                 revision_id=revision.id,

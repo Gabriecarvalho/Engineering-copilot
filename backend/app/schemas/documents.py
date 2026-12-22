@@ -53,6 +53,7 @@ class DocumentPageListRead(BaseModel):
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     document_id: UUID | None = None
+    revision_id: UUID | None = None
     limit: int = Field(default=5, ge=1, le=20)
 
     @field_validator("query")
@@ -65,6 +66,7 @@ class SearchRequest(BaseModel):
 
 
 class SearchResultRead(BaseModel):
+    chunk_id: UUID
     document_id: UUID
     document_name: str
     revision_id: UUID
