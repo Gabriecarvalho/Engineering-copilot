@@ -158,13 +158,13 @@ docker-compose.yml
 
 ## Roadmap
 
-1. **Fundação:** API, PostgreSQL/pgvector, migrações e Docker Compose.
+1. **Fundação:** API, PostgreSQL/pgvector, migrações, Docker Compose e CI básico.
 2. **Documentos:** projetos, upload, versões e extração de PDF.
 3. **Busca:** chunking, multilingual-e5-small e busca vetorial.
 4. **Assistente:** RAG local, referências e histórico.
 5. **Comparação:** diferenças textuais e análise de alterações.
 6. **Interface:** dashboard, documentos, chat e comparação.
-7. **Finalização:** integração, CI, documentação e demonstração.
+7. **Finalização:** ampliar CI, executar testes de integração, finalizar documentação e preparar a demonstração.
 
 ## GitHub e contribuição
 
