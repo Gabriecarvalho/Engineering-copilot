@@ -2,7 +2,7 @@
 
 Plataforma local de inteligência documental para engenharia. O objetivo é ajudar equipes a localizar informações em documentos técnicos, responder perguntas com referências às fontes e comparar revisões sem depender de serviços pagos de IA.
 
-> **Estado do projeto:** Fase 6 — interface web local para projetos, documentos, chat com fontes e comparação de revisões.
+> **Estado do projeto:** Fase 7 — finalização do MVP local: ampliar a CI, validar os fluxos integrados e preparar uma demonstração reproduzível. Consulte a [Issue #13](https://github.com/Gabriecarvalho/Engineering-copilot/issues/13).
 
 ## O problema
 
@@ -113,6 +113,13 @@ O modelo padrão é `qwen2.5:3b`; os pesos são baixados explicitamente para o v
 local do Ollama. A integração padrão usa somente esse serviço local; nenhum provedor
 hospedado externo é integrado.
 
+## Demonstração
+
+O roteiro de [demonstração local](docs/demo.md) prepara a stack, gera PDFs
+sintéticos e percorre upload, processamento, chat com fontes e comparação de
+revisões. Os documentos gerados ficam em `demo-data/generated/` e não são
+versionados.
+
 ## Persistência e encerramento
 
 O banco e os arquivos são mantidos em volumes Docker nomeados. Parar os containers não remove os dados:
@@ -201,12 +208,13 @@ docker-compose.yml
 ## Roadmap
 
 1. **Fundação:** API, PostgreSQL/pgvector, migrações, Docker Compose e CI básico.
-2. **Documentos:** projetos, upload, versões e extração de PDF. (Em implementação no PR da Fase 2.)
-3. **Busca:** chunking, multilingual-e5-small e busca vetorial. (Em implementação.)
+2. **Documentos:** projetos, upload, versões e extração de PDF.
+3. **Busca:** chunking, multilingual-e5-small e busca vetorial.
 4. **Assistente:** RAG local, referências e histórico.
-5. **Comparação:** diferenças textuais e análise de alterações. (Em implementação.)
-6. **Interface:** dashboard, documentos, chat e comparação. (Em implementação.)
-7. **Finalização:** ampliar CI, executar testes de integração, finalizar documentação e preparar a demonstração.
+5. **Comparação:** diferenças textuais e análise de alterações.
+6. **Interface:** dashboard, documentos, chat e comparação.
+7. **Finalização (em andamento):** ampliar CI, validar fluxos integrados,
+   finalizar documentação e preparar a demonstração.
 
 ## GitHub e contribuição
 

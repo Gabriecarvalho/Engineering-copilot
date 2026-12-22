@@ -6,7 +6,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Embeddings run on CPU; Ollama handles local language-model inference.
+RUN pip install --no-cache-dir \
+        --extra-index-url https://download.pytorch.org/whl/cpu \
+        "torch==2.6.0+cpu" \
+    && pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY migrations ./migrations
