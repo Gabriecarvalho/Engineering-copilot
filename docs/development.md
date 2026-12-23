@@ -2,11 +2,23 @@
 
 ## API e banco em containers
 
-1. Copie `.env.example` para `.env` e ajuste as credenciais locais.
-2. Inicie o frontend, banco e API com `docker compose up --build`.
-3. Acesse `http://localhost:3000` para usar a interface, `/docs` para explorar a API ou `/health/ready` para conferir a conexão com o banco.
-4. Configure `MAX_UPLOAD_SIZE_MB` se precisar alterar o limite de upload (padrão: 50 MiB).
-5. Para indexar e buscar documentos, prepare os pesos locais conforme [models/README.md](../models/README.md). O caminho padrão dentro do container é `/app/models/multilingual-e5-small`.
+1. Na raiz do repositório, crie `.env` copiando `.env.example` e ajuste as
+   credenciais locais. Se alterar `POSTGRES_PASSWORD`, mantenha a mesma senha em
+   `DATABASE_URL`.
+2. Para indexar e buscar documentos, prepare uma vez os pesos
+   `intfloat/multilingual-e5-small` conforme [models/README.md](../models/README.md).
+   A API não baixa os embeddings automaticamente.
+3. Inicie frontend, banco, API e Ollama com `docker compose --profile ai up --build -d`.
+4. Após o serviço Ollama iniciar, baixe uma vez o modelo de linguagem:
+   `docker compose exec ollama ollama pull qwen2.5:3b`. O modelo permanece no
+   volume Docker `ollama_data`.
+5. Acesse `http://localhost:3000` para usar a interface, `/docs` para explorar a
+   API ou `/health/ready` para verificar a conexão com o banco.
+6. Configure `MAX_UPLOAD_SIZE_MB` se precisar alterar o limite de upload
+   (padrão: 50 MiB).
+
+Nas inicializações seguintes, use `docker compose --profile ai up -d`. O caminho
+padrão dos embeddings dentro do container é `/app/models/multilingual-e5-small`.
 
 Os PDFs originais são gravados no volume persistente `document_storage`. O processamento atual usa `BackgroundTasks`; não é necessária outra fila para executar o MVP.
 
@@ -60,8 +72,8 @@ com PDFs sintéticos e Ollama local, siga [demo.md](demo.md).
 ## Operação do Compose
 
 - Validar a configuração: `docker compose config`
-- Iniciar: `docker compose up --build`
+- Iniciar frontend, API e banco sem Ollama: `docker compose up --build -d`
 - Iniciar somente frontend: `docker compose up --build frontend`
-- Iniciar também Ollama: `docker compose --profile ai up --build`
+- Iniciar a stack com Ollama: `docker compose --profile ai up --build -d`
 - Parar mantendo dados: `docker compose down`
 - Apagar containers e volumes: `docker compose down -v` (irreversível para os dados armazenados)
