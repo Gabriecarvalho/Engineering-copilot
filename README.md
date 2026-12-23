@@ -2,8 +2,6 @@
 
 Plataforma local de inteligência documental para engenharia. O objetivo é ajudar equipes a localizar informações em documentos técnicos, responder perguntas com referências às fontes e comparar revisões sem depender de serviços pagos de IA.
 
-> **Estado do projeto:** Fase 7 — finalização do MVP local: ampliar a CI, validar os fluxos integrados e preparar uma demonstração reproduzível. Consulte a [Issue #13](https://github.com/Gabriecarvalho/Engineering-copilot/issues/13).
-
 ## O problema
 
 Projetos de engenharia acumulam especificações, memoriais, relatórios e revisões. Encontrar evidências confiáveis nesses arquivos e entender o que mudou entre versões consome tempo e aumenta o risco de decisões baseadas em informações desatualizadas.
@@ -49,7 +47,7 @@ modelo de linguagem do Ollama. Requer Docker Desktop com Compose v2 e Python 3.1
 Se ainda não existir, crie `.env` a partir do exemplo:
 
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+Copy-Item .env.example .env 
 ```
 
 Se alterar `POSTGRES_PASSWORD`, use a mesma senha em `DATABASE_URL`. A senha do
@@ -262,14 +260,3 @@ docker-compose.yml
 7. **Finalização (em andamento):** ampliar CI, validar fluxos integrados,
    finalizar documentação e preparar a demonstração.
 
-## GitHub e contribuição
-
-Use Issues para acompanhar tarefas, branches `feature/*`, `fix/*`, `refactor/*` ou `docs/*` criadas a partir de `develop`, commits Conventional Commits e Pull Requests para integração. Consulte [CONTRIBUTING.md](CONTRIBUTING.md) para o fluxo e o checklist.
-
-## Segurança e limitações
-
-Esta versão é uma base de desenvolvimento local, não uma implantação de produção. Ainda não há autenticação ou autorização por projeto. O processamento em background usa tarefas em memória do processo da API, então uma reinicialização pode interromper tarefas em andamento. Não exponha os serviços publicamente nem use documentos confidenciais até que os controles de segurança previstos estejam implementados.
-
-## Licença
-
-Ainda não definida.
