@@ -402,7 +402,13 @@ function UploadDocumentDialog({
             Arquivo PDF
             <input
               accept=".pdf,application/pdf"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => {
+                const selectedFile = event.target.files?.[0] ?? null;
+                setFile(selectedFile);
+                if (selectedFile) {
+                  setName(selectedFile.name.replace(/\.pdf$/i, ""));
+                }
+              }}
               required
               type="file"
             />
