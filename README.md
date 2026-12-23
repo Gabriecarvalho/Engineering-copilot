@@ -40,26 +40,82 @@ O frontend Next.js consome exclusivamente a API FastAPI. O backend usa SQLAlchem
 
 ## Início rápido com Docker
 
-Na raiz do projeto, crie o arquivo de ambiente a partir do exemplo:
+Os comandos abaixo são para Windows PowerShell e devem ser executados na raiz do
+repositório. Na primeira execução, você precisa preparar os embeddings e baixar o
+modelo de linguagem do Ollama. Requer Docker Desktop com Compose v2 e Python 3.12.
+
+### 1. Configurar o ambiente
+
+Se ainda não existir, crie `.env` a partir do exemplo:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Altere `POSTGRES_PASSWORD` e mantenha o mesmo valor na URL de `DATABASE_URL`. O valor fornecido no exemplo é apenas para desenvolvimento local.
+Se alterar `POSTGRES_PASSWORD`, use a mesma senha em `DATABASE_URL`. A senha do
+exemplo é apenas para desenvolvimento local.
 
-Inicie o frontend, API e banco:
+### 2. Baixar o modelo de embeddings (uma vez)
 
-```bash
-docker compose up --build
+O modelo `intfloat/multilingual-e5-small` é usado para indexar documentos e fazer
+buscas semânticas. Os pesos não estão incluídos no repositório nem são baixados
+automaticamente. Ainda na raiz, execute:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r backend/requirements.txt
+python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('intfloat/multilingual-e5-small').save('models/multilingual-e5-small')"
+deactivate
 ```
 
-- API: <http://localhost:8000>
+Esse download exige internet. Depois de preparado, os pesos ficam em
+`models/multilingual-e5-small` e são montados no container da API.
+
+### 3. Iniciar frontend, API, banco e Ollama
+
+```powershell
+docker compose --profile ai up --build -d
+```
+
+O comando constrói as imagens e inicia a stack em segundo plano. Aguarde a API
+ficar pronta antes de baixar o modelo de linguagem.
+
+### 4. Baixar o modelo de linguagem do Ollama (uma vez)
+
+```powershell
+docker compose exec ollama ollama pull qwen2.5:3b
+```
+
+O arquivo do modelo fica no volume Docker `ollama_data`, então não precisa ser
+baixado de novo nas próximas inicializações, desde que o volume não seja removido.
+
+### 5. Acessar e verificar
+
 - Frontend: <http://localhost:3000>
+- API: <http://localhost:8000>
 - Documentação interativa: <http://localhost:8000/docs>
 - Liveness: <http://localhost:8000/health/live>
 - Prontidão (inclui conexão com o banco): <http://localhost:8000/health/ready>
 - PostgreSQL: `localhost:5432` (configurável em `.env`)
+
+Para ver o estado dos containers e acompanhar os logs:
+
+```powershell
+docker compose ps
+docker compose logs -f
+```
+
+Nas próximas vezes, com os dois modelos já preparados, inicie os serviços sem
+reconstruir as imagens:
+
+```powershell
+docker compose --profile ai up -d
+```
+
+Se não precisar do chat com Ollama, inicie apenas frontend, API e banco com
+`docker compose up --build -d`. Nesse modo, a API não consegue gerar respostas
+com o modelo de linguagem; perguntas que precisem dele retornam serviço indisponível.
 
 O frontend se conecta à API em `NEXT_PUBLIC_API_BASE_URL`. Como essa variável é
 incorporada durante o build, atualize-a antes de reconstruir o container quando a
@@ -94,24 +150,14 @@ Os testes usam um banco SQLite temporário e PDFs gerados durante a execução; 
 
 ## Modelos locais
 
-O modelo de embeddings é `intfloat/multilingual-e5-small` (384 dimensões). Prepare os pesos explicitamente em `models/multilingual-e5-small` antes de indexar documentos; a API não baixa modelos ao iniciar. Consulte [models/README.md](models/README.md) para instruções.
-
-Ollama executa o modelo de linguagem localmente. Para habilitar perguntas com RAG:
-
-```bash
-docker compose --profile ai up --build
-```
-
-Baixe um modelo explicitamente após o serviço iniciar:
-
-```bash
-docker compose exec ollama ollama pull qwen2.5:3b
-```
-
-Configure `OLLAMA_BASE_URL`, `OLLAMA_MODEL` e `OLLAMA_TIMEOUT_SECONDS` no `.env`.
-O modelo padrão é `qwen2.5:3b`; os pesos são baixados explicitamente para o volume
-local do Ollama. A integração padrão usa somente esse serviço local; nenhum provedor
-hospedado externo é integrado.
+O Sentence Transformers (`intfloat/multilingual-e5-small`, 384 dimensões) gera os
+embeddings para indexação e busca semântica. Ollama executa o modelo de linguagem
+local `qwen2.5:3b` para respostas do chat e análise das revisões. São componentes
+diferentes; para usar o fluxo completo, prepare ambos seguindo as etapas acima.
+Instruções detalhadas para embeddings estão em [models/README.md](models/README.md).
+Os dois modelos ficam armazenados localmente: os embeddings no diretório `models/`
+e o modelo do Ollama no volume `ollama_data`. Nenhum provedor hospedado externo é
+integrado.
 
 ## Demonstração
 
